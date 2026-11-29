@@ -130,9 +130,8 @@ neomap('n', '<leader>s?', 'z=', { desc = 'Word Candidate' })
 neomap('n', '<leader>z', [[:%s/\<<C-R>=expand("<cword>")<CR>\>/<C-R>=expand("<cword>")<CR>/g<left><left>]], { desc = 'Replace Word' })
 neomap('v', '<leader>z', [[:s///g<left><left><left>]], { desc = 'Replace Word' })
 neomap('n', '<leader>Z', [[:<C-u>%s///g<left><left><left>]], { desc = 'Replace Word (whole file)' })
--- 统计中文字数
-neomap('n', '<localleader>w', [[:s/\v[\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]//gn<CR>]])
-neomap('v', '<localleader>w', [[:s/\v[\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]//gn<CR>]])
+-- 统计选中的字符
+neomap('v', '<localleader>w', [[:s/\%V[\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]//gn<CR>]])
 -- 创建列表
 neomap('n', '<leader>b', [[:put =range(,,1)<left><left><left><left>]], { desc = 'Columns Num' })
 -------------------- 分屏 --------------------
@@ -966,7 +965,7 @@ require("lazy").setup({
             neomap('n', '<M-o>', ':FloatermNew SumatraPdf <C-r><C-l><CR>', {})
             -- Lazygit. 首先在系统安装'jesseduffield/lazygit'
             -- lazygit的配置文件'C:\Users\ThinkPad\AppData\Roaming\lazygit\config.yml'
-            neomap("n","<leader>gg",":FloatermNew --position=center --width=0.99 --height=0.99 --autoclose=1 Lazygit<CR>", { desc = 'Lazy[G]it' }) --faster
+            -- neomap("n","<leader>gg",":FloatermNew --position=center --width=0.99 --height=0.99 --autoclose=1 Lazygit<CR>", { desc = 'Lazy[G]it' }) --faster
             neomap("n","<leader>tj",":FloatermNext<CR>", { desc = 'Next Term' } )
             neomap("n","<leader>tk",":FloatermPrev<CR>", { desc = 'Prev Term' } )
 
@@ -1722,6 +1721,8 @@ require("lazy").setup({
             { "<leader>fh", ":lua Snacks.picker.help()<CR>", mode = { "n" }, desc = "Search in [H]elp" },
             { "<leader>fg", ":lua Snacks.picker.git_diff()<CR>", mode = { "n" }, desc = "[G]it diff" },
             { "<leader>fk", ":lua Snacks.picker.keymaps()<CR>", mode = { "n" }, desc = "[K]eymaps" },
+
+            { "<leader>gg", function() Snacks.lazygit({ cwd = Snacks.git.get_root() }) end, mode = { "n" }, desc = "Lazy[G]it", silent = true },
         },
     },
     -- }}}
@@ -2117,14 +2118,8 @@ require("lazy").setup({
         name = "catppuccin",
         lazy = true,
         config = function()
-            local transparent_TREM
-            if vim.fn.has('gui_running') == 1 then
-                transparent_TREM = false
-            else
-                transparent_TREM = false
-            end
             require("catppuccin").setup({
-                transparent_background = transparent_TREM,
+                transparent_background = vim.g.transparent,
                 term_colors = true,
                 styles = {
                     comments = {},
@@ -3035,27 +3030,29 @@ require("lazy").setup({
         opts_extend = { "sources.default" }
     },
     -- }}}
+    -- {{{ dirichy/imselect.nvim
+    {
+        "dirichy/imselect.nvim",
+        event = { "BufReadPre", "BufNewFile", "InsertEnter" },
+        config = function()
+            local imselect = require("imselect")
+            imselect.setup({
+                driver = "im_select",
+                im_select = {
+                    command = vim.fn.has("unix") == 1
+                        and "/mnt/d/Dotfiles/nvim/nvim/support/im-select.exe"
+                        or "D:/Dotfiles/nvim/nvim/support/im-select.exe",
+                    ascii = "1033",
+                },
+            })
+            -- 指定文件类型始终恢复中文输入法
+            imselect.set_inspector(function() return true end, { filetype = { "text", "markdown", "org" } })
+        end,
+    },
+    -- }}}
 
     -- {{{ 396458015/vim-speeddating-modified
     { "396458015/vim-speeddating-modified", ft = { "markdown", "org" } }, --modified
-    -- }}}
-    -- {{{ 396458015/imeflow.nvim
-    {
-        "396458015/imeflow.nvim",
-        -- event = "InsertEnter",  -- start_enabled = true 时启用
-        keys = { { "<F2>", "<cmd>ImeflowToggle<CR>", mode = { "n", "i" }, desc = "Toggle imeflow.nvim" } },
-        opts = {
-            -- WSL2 需要调用 Windows 下的 im-select.exe
-            path = vim.fn.has("unix") == 1
-                and "/mnt/d/Dotfiles/nvim/nvim/support/im-select.exe"
-                or nil,
-            start_enabled = false,
-            VimEnter    = false,
-            InsertEnter = true,  -- 进入 Insert → 中文
-            InsertLeave = true,  -- 离开 Insert → 英文
-            VimLeave    = false,
-        },
-    },
     -- }}}
     -- {{{ 396458015/foldmarker.nvim
     {
@@ -3326,6 +3323,13 @@ require("lazy").setup({
 
 -- {{{ colorscheme
 local term_sign = vim.uv.os_getenv("MYSIGN")
+
+-- 设置 Catppuccin 背景透明状态
+if vim.fn.has('gui_running') == 1 then
+    vim.g.transparent = false
+else   -- 终端
+    vim.g.transparent = true
+end
 
 if vim.fn.has('gui_running') == 1 then
     local colorscheme_list = {
